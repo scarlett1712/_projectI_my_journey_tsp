@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>My Journey</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        #controls {
+            width: 380px;
+            background: #f8f9fa;
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        #controls h3 {
+            color: #007bff;
+            margin-bottom: 15px;
+            font-size: 24px;
+        }
+
+        .guide {
+            background: #e3f2fd;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #1976d2;
+            border-left: 4px solid #2196f3;
+        }
+
+        .guide i {
+            margin-right: 8px;
+        }
+
+        #waypoints-container {
+            margin-bottom: 15px;
+        }
+
+        .waypoint-row {
+            position: relative;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .waypoint-input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            width: 100%;
+        }
+
+        .waypoint-input:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+
+        .waypoint-label {
+            position: absolute;
+            top: -8px;
+            left: 12px;
+            background: #f8f9fa;
+            padding: 2px 8px;
+            font-size: 11px;
+            font-weight: bold;
+            border-radius: 4px;
+        }
+
+        .start-label {
+            color: #28a745;
+        }
+
+        .end-label {
+            color: #dc3545;
+        }
+
+        .autocomplete-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #007bff;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 250px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            display: none;
+        }
+
+        .autocomplete-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background 0.2s;
+        }
+
+        .autocomplete-item:hover {
+            background: #e3f2fd;
+        }
+
+        .autocomplete-item:last-child {
+            border-bottom: none;
+        }
+
+        .autocomplete-loading {
+            padding: 12px 15px;
+            text-align: center;
+            color: #999;
+        }
+
+        .autocomplete-no-results {
+            padding: 12px 15px;
+            text-align: center;
+            color: #999;
+            font-style: italic;
+        }
+
+        .btn-remove {
+            background: #dc3545;
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+            flex-shrink: 0;
+        }
+
+        .btn-remove:hover {
+            background: #c82333;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 14px;
+            margin-bottom: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-add {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-add:hover {
+            background: #5a6268;
+        }
+
+        .btn-calc {
+            background: #007bff;
+            color: white;
+        }
+
+        .btn-calc:hover {
+            background: #0056b3;
+        }
+
+        .btn-clear {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-clear:hover {
+            background: #c82333;
+        }
+
+        #status {
+            padding: 12px;
+            background: #fff;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+            margin-top: 15px;
+            border: 2px solid #ddd;
+        }
+
+        #route-details {
+            margin-top: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        #route-details h4 {
+            color: #007bff;
+            margin-bottom: 10px;
+        }
+
+        .total-dist {
+            margin-top: 15px;
+            padding: 15px;
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+            border-radius: 8px;
+            font-weight: bold;
+            color: #1976d2;
+            font-size: 15px;
+        }
+
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+
+        .custom-marker {
+            background: transparent;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+
+<div id="controls">
+    <h3>Let's go</h3>
+
+    <div class="guide">
+        <i class="fas fa-info-circle"></i> Gõ địa chỉ bạn muốn đến (ví dụ: Hồ Hoàn Kiếm, Hà Nội).<br>
+    </div>
+
+    <div id="waypoints-container">
+        <!-- Điểm bắt đầu -->
+        <div class="waypoint-row" data-type="start">
+            <div style="flex: 1; position: relative;">
+                <input type="text" class="waypoint-input" placeholder="Điểm bắt đầu" required />
+                <div class="autocomplete-dropdown"></div>
+            </div>
+            <span class="waypoint-label start-label">Bắt đầu</span>
+        </div>
+
+        <!-- Điểm kết thúc -->
+        <div class="waypoint-row" data-type="end">
+            <div style="flex: 1; position: relative;">
+                <input type="text" class="waypoint-input" placeholder="Điểm kết thúc" required />
+                <div class="autocomplete-dropdown"></div>
+            </div>
+            <span class="waypoint-label end-label">Kết thúc</span>
+        </div>
+    </div>
+
+    <button id="btn-add-waypoint" class="btn-action btn-add">
+        <i class="fas fa-plus"></i> THÊM ĐIỂM TRUNG GIAN
+    </button>
+
+    <button class="btn-action btn-calc" onclick="calculateRoute()">
+        <i class="fas fa-route"></i> TÌM ĐƯỜNG NGẮN NHẤT
+    </button>
+
+    <div style="margin: 15px 0; padding: 10px; background: #f1f3f5; border-radius: 8px;">
+        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+            <input type="checkbox" id="optimizeCheckbox" checked />
+            <span>Tối ưu đường đi (sắp xếp lại thứ tự điểm)</span>
+        </label>
+        <small style="color: #666; margin-left: 28px; display: block;">
+            Bỏ tick nếu muốn đi đúng thứ tự bạn đã nhập
+        </small>
+    </div>
+
+    <button class="btn-action btn-clear" onclick="clearAll()">
+        <i class="fas fa-trash-alt"></i> LÀM MỚI
+    </button>
+
+    <div id="status">Sẵn sàng</div>
+
+    <div id="route-details" style="display:none;">
+        <h4>Chi tiết lộ trình</h4>
+        <div id="steps-container"></div>
+        <div class="total-dist">
+            <div id="total-dist"></div>
+        </div>
+    </div>
+</div>
+
+<div id="map"></div>
+
+<!-- Scripts -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+<script>
+const map = L.map('map').setView([21.0285, 105.8542], 13);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+const socket = new WebSocket("ws://" + location.host + "/msg");
+
+let debounceTimer;
+
+function setupAutocomplete(inputElement) {
+    const dropdown = inputElement.nextElementSibling;
+    
+    inputElement.addEventListener('input', function() {
+        const query = this.value.trim();
+        
+        clearTimeout(debounceTimer);
+        
+        if (query.length < 3) {
+            dropdown.style.display = 'none';
+            return;
+        }
+        
+        dropdown.innerHTML = '<div class="autocomplete-loading"><i class="fas fa-spinner fa-spin"></i> Đang tìm...</div>';
+        dropdown.style.display = 'block';
+        
+        debounceTimer = setTimeout(() => {
+            searchAddress(query, dropdown, inputElement);
+        }, 500);
+    });
+    
+    document.addEventListener('click', function(e) {
+        if (!inputElement.contains(e.target) && !dropdown.contains(e.target)) {
+            dropdown.style.display = 'none';
+        }
+    });
+}
+
+const previewMarkers = new Map();
+
+async function searchAddress(query, dropdown, inputElement) {
+    try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=vn&limit=8&addressdetails=1`;
+        
+        const response = await fetch(url);
+        const results = await response.json();
+        
+        if (results.length === 0) {
+            dropdown.innerHTML = '<div class="autocomplete-no-results">Không tìm thấy địa chỉ</div>';
+            return;
+        }
+        
+        dropdown.innerHTML = '';
+        results.forEach(result => {
+            const item = document.createElement('div');
+            item.className = 'autocomplete-item';
+            item.textContent = result.display_name;
+            
+            item.addEventListener('click', function() {
+                inputElement.value = result.display_name;
+                inputElement.dataset.lat = result.lat;
+                inputElement.dataset.lng = result.lon;
+                inputElement.dataset.address = result.display_name;
+                
+                dropdown.style.display = 'none';
+                
+                map.setView([result.lat, result.lon], 16);
+                
+                showPreviewMarker(inputElement, result.lat, result.lon);
+            });
+            
+            dropdown.appendChild(item);
+        });
+        
+    } catch (error) {
+        dropdown.innerHTML = '<div class="autocomplete-no-results">Lỗi kết nối</div>';
+        console.error('Geocoding error:', error);
+    }
+}
+
+function showPreviewMarker(inputElement, lat, lng) {
+    if (previewMarkers.has(inputElement)) {
+        map.removeLayer(previewMarkers.get(inputElement));
+    }
+    
+    const row = inputElement.closest('.waypoint-row');
+    let label, color;
+    
+    if (row.dataset.type === 'start') {
+        label = 'BĐ';
+        color = '#28a745';
+    } else if (row.dataset.type === 'end') {
+        label = 'KT';
+        color = '#dc3545';
+    } else {
+        const middleRows = Array.from(document.querySelectorAll('.waypoint-row:not([data-type])'));
+        const index = middleRows.indexOf(row) + 1;
+        label = index.toString();
+        color = '#007bff';
+    }
+    
+    const icon = L.divIcon({
+        className: 'custom-marker',
+        html: `<div style="
+            background-color: ${color};
+            width: 36px;
+            height: 36px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            border: 3px solid white;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        ">
+            <span style="
+                transform: rotate(45deg);
+                color: white;
+                font-weight: bold;
+                font-size: 13px;
+                font-family: Arial, sans-serif;
+            ">${label}</span>
+        </div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 36]
+    });
+    
+    const marker = L.marker([lat, lng], { icon }).addTo(map);
+    previewMarkers.set(inputElement, marker);
+}
+
+document.querySelectorAll('.waypoint-input').forEach(setupAutocomplete);
+
+document.getElementById('btn-add-waypoint').addEventListener('click', function() {
+    const container = document.getElementById('waypoints-container');
+    const newIndex = container.querySelectorAll('.waypoint-row:not([data-type])').length + 1;
+
+    const newRow = document.createElement('div');
+    newRow.className = 'waypoint-row';
+    newRow.innerHTML = `
+        <div style="flex: 1; position: relative;">
+            <input type="text" class="waypoint-input" placeholder="Điểm trung gian ${newIndex}" />
+            <div class="autocomplete-dropdown"></div>
+        </div>
+        <span class="waypoint-label">Trung gian ${newIndex}</span>
+        <button class="btn-remove" onclick="this.parentElement.remove()">×</button>
+    `;
+
+    const endRow = container.querySelector('[data-type="end"]');
+    container.insertBefore(newRow, endRow);
+    
+    setupAutocomplete(newRow.querySelector('.waypoint-input'));
+});
+
+async function calculateRoute() {
+    const inputs = document.querySelectorAll('.waypoint-input');
+    const locations = Array.from(inputs)
+        .map(input => input.value.trim())
+        .filter(addr => addr !== '');
+
+    if (locations.length < 2) {
+        alert("Vui lòng nhập ít nhất Điểm bắt đầu và Điểm kết thúc!");
+        return;
+    }
+
+    document.getElementById('status').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
+
+    if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ locations }));
+    } else {
+        alert("Mất kết nối server!");
+    }
+}
+
+socket.onmessage = function(event) {
+    const msg = JSON.parse(event.data);
+
+    console.log("========== DEBUG WEBSOCKET ==========");
+    console.log("Type:", msg.type);
+    console.log("Path:", msg.path);
+    console.log("Points:", msg.points);
+    console.log("Checkbox checked:", document.getElementById('optimizeCheckbox').checked);
+    console.log("=====================================");
+
+    if (msg.type === "STATUS") {
+        document.getElementById('status').innerText = msg.message || 'Đang tính toán...';
+    } else if (msg.type === "RESULT") {
+        document.getElementById('status').innerHTML = '<i class="fas fa-check-circle"></i> Hoàn tất!';
+        drawOptimizedRoute(msg);
+    }
+};
+
+const routingControls = [];
+const markers = [];
+
+function getPointLabels() {
+    const inputs = document.querySelectorAll('.waypoint-input');
+    const labels = [];
+    
+    inputs.forEach((input, index) => {
+        const row = input.closest('.waypoint-row');
+        if (row.dataset.type === 'start') {
+            labels.push('BĐ');
+        } else if (row.dataset.type === 'end') {
+            labels.push('KT');
+        } else {
+            const middleRows = Array.from(document.querySelectorAll('.waypoint-row:not([data-type])'));
+            const tgIndex = middleRows.indexOf(row) + 1;
+            labels.push(`TG${tgIndex}`);
+        }
+    });
+    
+    return labels;
+}
+
+function drawOptimizedRoute(msg) {
+    console.log("========== BẮT ĐẦU VẼ ĐƯỜNG ==========");
+    
+    routingControls.forEach(ctrl => map.removeControl(ctrl));
+    markers.forEach(marker => map.removeLayer(marker));
+    routingControls.length = 0;
+    markers.length = 0;
+    
+    previewMarkers.forEach(marker => map.removeLayer(marker));
+    previewMarkers.clear();
+
+    const path = msg.path || [];
+    if (path.length < 2) {
+        console.error("Path không đủ điểm (< 2)!");
+        return;
+    }
+
+    const optimize = document.getElementById('optimizeCheckbox').checked;
+    let actualPath = optimize ? path : Array.from({ length: msg.points?.length || path.length }, (_, i) => i);
+
+    console.log("actualPath cuối cùng:", actualPath);
+    console.log("msg.points:", msg.points);
+
+    const waypoints = actualPath.map(idx => {
+        const pt = msg.points?.[idx] || { lat: 21.0285, lng: 105.8542 };
+        return L.latLng(pt.lat, pt.lng);
+    });
+
+    const createCustomIcon = (label, color) => L.divIcon({
+        className: 'custom-marker',
+        html: `<div style="
+            background-color: ${color};
+            width: 36px;
+            height: 36px;
+            border-radius: 50% 50% 50% 0;
+            transform: rotate(-45deg);
+            border: 3px solid white;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        ">
+            <span style="
+                transform: rotate(45deg);
+                color: white;
+                font-weight: bold;
+                font-size: 13px;
+                font-family: Arial, sans-serif;
+            ">${label}</span>
+        </div>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 36]
+    });
+
+    const segmentColors = [
+        '#00FF99', '#FFFF66', '#FF6666', '#333399', 
+        '#CC0099', '#CCFFFF', '#FFCC33', '#CCCCFF',
+        '#FF3399', '#336699'
+    ];
+
+    waypoints.forEach((wp, i) => {
+        let label, color;
+        if (i === 0) {
+            label = 'BĐ';
+            color = '#28a745';
+        } else if (i === waypoints.length - 1) {
+            label = 'KT';
+            color = '#dc3545';
+        } else {
+            label = (i).toString(); // Số thứ tự trên map (không ảnh hưởng tên chi tiết)
+            color = '#007bff';
+        }
+        
+        const marker = L.marker(wp, { icon: createCustomIcon(label, color) }).addTo(map);
+        markers.push(marker);
+    });
+
+    const segmentDistances = [];
+    const segmentDurations = [];
+    let totalDistance = 0;
+    let totalDuration = 0;
+
+    for (let i = 0; i < waypoints.length - 1; i++) {
+        const segmentControl = L.Routing.control({
+            waypoints: [waypoints[i], waypoints[i + 1]],
+            routeWhileDragging: false,
+            show: false,
+            addWaypoints: false,
+            draggableWaypoints: false,
+            createMarker: () => null,
+            lineOptions: {
+                styles: [{ 
+                    color: segmentColors[i % segmentColors.length],
+                    opacity: 0.85,
+                    weight: 6,
+                    offset: i * 8
+                }],
+                extendToWaypoints: true,
+                missingRouteTolerance: 0
+            },
+            router: L.Routing.osrmv1({
+                serviceUrl: 'https://router.project-osrm.org/route/v1'
+            })
+        }).on('routesfound', function(e) {
+            const route = e.routes[0];
+            const distance = route.summary.totalDistance;
+            
+            const avgSpeed = 25;
+            const distanceKm = distance / 1000;
+            const duration = (distanceKm / avgSpeed) * 3600;
+            
+            segmentDistances[i] = distance;
+            segmentDurations[i] = duration;
+            totalDistance += distance;
+            totalDuration += duration;
+            
+            if (segmentDistances.filter(d => d !== undefined).length === waypoints.length - 1) {
+                updateRouteDetails(segmentDistances, segmentDurations, totalDistance, totalDuration, actualPath, msg);
+            }
+        }).addTo(map);
+        
+        routingControls.push(segmentControl);
+    }
+
+    const bounds = L.latLngBounds(waypoints);
+    map.fitBounds(bounds, { padding: [50, 50] });
+
+    document.getElementById('route-details').style.display = 'block';
+    
+    console.log("========== KẾT THÚC VẼ ĐƯỜNG ==========");
+}
+
+function updateRouteDetails(segmentDistances, segmentDurations, totalDistance, totalDuration, actualPath, msg) {
+    const container = document.getElementById('steps-container');
+    container.innerHTML = '';
+    
+    const pointLabels = getPointLabels(); // Lấy BĐ, TG1, TG2,..., KT
+    
+    const formatDuration = (seconds) => {
+        const hours = Math.floor(seconds / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        const secs = Math.floor(seconds % 60);
+        if (hours > 0) return `${hours}h ${minutes}ph`;
+        if (minutes > 0) return `${minutes} phút`;
+        if (secs > 0) return `${secs} giây`;
+        return '< 1 giây';
+    };
+    
+    segmentDistances.forEach((distance, i) => {
+        const segmentDiv = document.createElement('div');
+        segmentDiv.style.cssText = 'padding: 12px 15px; background: #f8f9fa; margin-bottom: 10px; border-radius: 8px; border-left: 5px solid #007bff; box-shadow: 0 1px 3px rgba(0,0,0,0.1);';
+        
+        const startLabel = pointLabels[actualPath[i]] || `Điểm ${actualPath[i] + 1}`;
+        const endLabel   = pointLabels[actualPath[i + 1]] || `Điểm ${actualPath[i + 1] + 1}`;
+        
+        const distanceKm = (distance / 1000).toFixed(2);
+        const duration   = formatDuration(segmentDurations[i]);
+        
+        segmentDiv.innerHTML = `
+            <div style="font-weight: bold; margin-bottom: 6px; color: #0056b3;">
+                Chặng ${i + 1}: ${startLabel} → ${endLabel}
+            </div>
+            <div style="font-size: 14px; color: #444; display: flex; gap: 20px; align-items: center;">
+                <span><i class="fas fa-road" style="color: #007bff; margin-right: 6px;"></i> ${distanceKm} km</span>
+                <span><i class="fas fa-clock" style="color: #28a745; margin-right: 6px;"></i> ${duration}</span>
+            </div>
+        `;
+        
+        container.appendChild(segmentDiv);
+    });
+    
+    document.getElementById('total-dist').innerHTML = `
+        <div style="font-size: 16px; font-weight: bold; color: #007bff;">
+            <i class="fas fa-route" style="margin-right: 8px;"></i> 
+            Tổng quãng đường: ${(totalDistance / 1000).toFixed(2)} km
+        </div>
+        <div style="font-size: 15px; margin-top: 10px; color: #28a745;">
+            <i class="fas fa-hourglass-half" style="margin-right: 8px;"></i> 
+            Ước tính thời gian: ${formatDuration(totalDuration)}
+        </div>
+    `;
+}
+
+function clearAll() {
+    routingControls.forEach(ctrl => map.removeControl(ctrl));
+    markers.forEach(marker => map.removeLayer(marker));
+    routingControls.length = 0;
+    markers.length = 0;
+    
+    previewMarkers.forEach(marker => map.removeLayer(marker));
+    previewMarkers.clear();
+
+    document.getElementById('route-details').style.display = 'none';
+    document.getElementById('status').innerText = 'Sẵn sàng';
+
+    document.querySelectorAll('.waypoint-row:not([data-type])').forEach(el => el.remove());
+
+    document.querySelectorAll('.waypoint-input').forEach(input => {
+        input.value = '';
+        delete input.dataset.lat;
+        delete input.dataset.lng;
+        delete input.dataset.address;
+    });
+}
+</script>
+</body>
+</html>
